@@ -57,25 +57,26 @@ function ProjectStack({
       aria-expanded={expanded}
       id={`inspect-${name}`}
       aria-controls={`notes-${name}`}
-      aria-label={`${method} · ${highlights}. ${
-        expanded ? 'Close' : 'Show'
-      } ${name} exploded view and technical details`}
+      aria-label={`${method} · ${highlights}. ${expanded ? 'Close' : 'Show'} ${name} details and exploded view`}
       onClick={() => onToggle(name)}
     >
       <span>{method}</span>
       <span className="stack-tools">
         {highlights}
-        <svg
-          viewBox="0 0 16 16"
-          width="14"
-          height="14"
-          aria-hidden="true"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        >
-          <path d="M2.5 8h11" />
-          <path d="M8 2.5v11" />
-        </svg>
+        <span className="details-action">
+          {expanded ? 'close' : 'details'}
+          <svg
+            viewBox="0 0 16 16"
+            width="14"
+            height="14"
+            aria-hidden="true"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          >
+            <path d="M2.5 8h11" />
+            <path d="M8 2.5v11" />
+          </svg>
+        </span>
       </span>
     </button>
   );
@@ -101,7 +102,7 @@ function ProjectNotes({
     >
       <dl aria-label={`How ${name} works`}>
         {projects[name].notes.map(([label, detail]) => (
-          <div key={label}>
+          <div key={label} className={label === 'stack' ? 'tech-list' : undefined}>
             <dt>{label}</dt>
             <dd>{detail}</dd>
           </div>
@@ -114,6 +115,20 @@ function ProjectNotes({
         </svg>
       </button>
     </div>
+  );
+}
+
+function Footer() {
+  return (
+    <footer>
+      <a className="monogram" href="#top" aria-label="Back to top" title="Back to top">
+        <svg width="66" height="36" viewBox="-13 0 58 32" fill="currentColor" aria-hidden="true">
+          <path className="initial-a" fillRule="evenodd" d="M2.4 26.1C2.9 18.7 5.4 7.8 9.1 5.1C10.6 4 11.5 5.1 12 7.3 C13.1 12.1 14.7 22.5 14.6 26C14.6 27.7 13.6 27.7 12.3 26 L9.1 21.2Q8.4 20.1 7.6 21.4L4.1 26.3Q2.2 28.5 2.4 26.1Z M7.25 14.6C6.5 16.9 9.9 16.7 10.2 14.6C10.6 11.1 8.1 11.3 7.25 14.6Z" />
+          <path className="initial-s" fill="var(--ink)" d="M28.8 5.9C27.1 3.2 21 5 18 9.6C13.5 16.6 22.4 18.4 21.1 20.9 C20.1 22.9 16.6 19.3 15.8 23.6C14.8 28.2 20.3 28.5 24 26 C27.2 23.9 29.5 19.8 26.1 16.3C23.9 14.1 21.8 13.8 23 11.9 C24.7 9.3 27.1 12 28.5 9.7Q29.7 7.6 28.8 5.9Z" />
+          <path className="up" d="M16 22V10m-5 5 5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      </a>
+    </footer>
   );
 }
 
@@ -158,7 +173,7 @@ export default function Portfolio() {
     models.current[1].inspect(selected === 'darwin');
   }, [selected]);
   return (
-    <main ref={root} className={light ? 'day' : undefined}>
+    <main id="top" ref={root} className={light ? 'day' : undefined}>
       <header>
         <button
           className="sound"
@@ -454,6 +469,7 @@ export default function Portfolio() {
           onSwitch={switchProject}
         />
       </section>
+      <Footer />
       <div id="how">
         Drag to rotate. Tap for a turn. Use arrow keys to adjust the angle and Home to reset.
       </div>

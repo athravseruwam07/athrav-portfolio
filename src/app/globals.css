@@ -79,7 +79,7 @@ main {
   max-width: 816px;
   width: 88%;
   margin: auto;
-  padding: clamp(48px, 6vw, 80px) 0 62px;
+  padding: clamp(48px, 6vw, 80px) 0 24px;
   position: relative;
 }
 header {
@@ -240,12 +240,20 @@ h3 a:hover {
 .stack-tools::before {
   content: '·';
 }
-.project-stack svg {
-  flex: none;
+.details-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 4.1em;
+  margin-left: 0.45em;
   color: var(--link);
 }
-.project-stack:is(:hover, :focus-visible, [aria-expanded='true']) {
-  color: var(--link);
+.project-stack:is(:hover, :focus-visible) {
+  color: var(--copy);
+}
+.project-stack:is(:hover, :focus-visible) .details-action {
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
 }
 .project-stack path:last-child {
   transition: transform 0.2s;
@@ -274,7 +282,7 @@ h3 a:hover {
 .project-notes {
   align-self: center;
   text-align: left;
-  padding-inline: 6%;
+  padding-inline: 5% 0;
   min-width: 0;
 }
 .project-notes dl {
@@ -291,9 +299,6 @@ h3 a:hover {
   font-size: 1rem;
   line-height: 1.4;
   text-wrap: pretty;
-}
-.project-notes dl > div:last-child dd {
-  text-wrap: balance;
 }
 .switch-project {
   display: flex;
@@ -356,6 +361,21 @@ h3 a:hover {
   }
   .project-notes dd {
     font-size: 0.8125rem;
+  }
+}
+.project-notes .tech-list dd {
+  font-size: clamp(0.8125rem, 1.8vw, 1rem);
+  letter-spacing: -0.025em;
+}
+@media (max-width: 740px) {
+  /* Use the gap above the footer, keeping both models and their buttons in place. */
+  .tech-list {
+    position: absolute;
+    inset: calc(100% + 12px) 0 auto;
+    text-align: center;
+  }
+  .project-notes .tech-list dd {
+    font-size: clamp(0.75rem, 3.85vw, 0.9375rem);
   }
 }
 .credits {
@@ -485,6 +505,21 @@ main.day .brand:not(.quotograph) {
     height: 47px;
   }
 }
+@media (max-width: 800px) {
+  .project-stack {
+    font-size: 0.8125rem;
+  }
+  .details-action {
+    width: 2.9em;
+    margin-left: 0.25em;
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.23em;
+  }
+  .details-action svg {
+    display: none;
+  }
+}
 @media (max-width: 680px) {
   main {
     width: 91%;
@@ -522,7 +557,6 @@ main.day .brand:not(.quotograph) {
   .project-stack {
     flex-direction: column;
     gap: 0;
-    font-size: 0.8125rem;
   }
   .stack-tools::before {
     display: none;
@@ -952,4 +986,59 @@ nav a .bi-envelope-fill {
 nav a .bi-linkedin {
   width: 0.96em;
   height: 0.96em;
+}
+
+/* Echo the wordmark and the dotted ground behind the projects. */
+footer {
+  margin-top: 52px;
+  display: grid;
+  justify-items: center;
+}
+.monogram {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  position: relative;
+}
+.monogram::before,
+.monogram::after {
+  content: '';
+  position: absolute;
+  right: 100%;
+  width: min(28vw, 175px);
+  height: 18px;
+  background: radial-gradient(var(--sub) 0.9px, transparent 1.1px) right center / 6px 6px;
+  mask-image: linear-gradient(to left, #0009, transparent);
+  pointer-events: none;
+}
+.monogram::after {
+  left: 100%;
+  transform: scaleX(-1);
+}
+.monogram path {
+  transition: transform 0.24s ease, opacity 0.18s ease;
+}
+.monogram .up {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.monogram:is(:hover, :focus-visible) .initial-a {
+  transform: translateX(-10px);
+}
+.monogram:is(:hover, :focus-visible) .initial-s {
+  transform: translateX(10px);
+}
+.monogram:is(:hover, :focus-visible) .up {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(#top:target) {
+    scroll-behavior: smooth;
+  }
+}
+@media (max-width: 740px) {
+  footer {
+    margin-top: 78px;
+  }
 }
