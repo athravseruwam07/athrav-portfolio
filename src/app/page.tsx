@@ -153,7 +153,12 @@ export default function Portfolio() {
     const element = root.current!;
     const controller = new AbortController();
     const stopName = attachWordmark(element, controller.signal);
-    models.current = [mountModel(glove.current!, 'glove'), mountModel(bot.current!, 'bot')];
+    const atTop = !window.scrollY && (!location.hash || location.hash === '#top');
+    const entrance = atTop ? element.querySelector('h1')?.getAnimations()[0] : undefined;
+    models.current = [
+      mountModel(glove.current!, 'glove', entrance),
+      mountModel(bot.current!, 'bot', entrance),
+    ];
     return () => {
       controller.abort();
       stopName();

@@ -691,7 +691,7 @@ function drawCloud(
   }
   ctx.restore();
 }
-export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
+export function mountModel(btn: HTMLButtonElement, key: ModelKey, entrance?: Animation) {
   const canvas = btn.querySelector('canvas')!;
   const ctx = canvas.getContext('2d')!;
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
@@ -755,7 +755,24 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
     paint();
   }
   const observer = new ResizeObserver(size);
-  observer.observe(btn);
+  // Building the point cloud takes several frames. Let the wordmark finish
+  // first unless the visitor is already moving on to the projects.
+  if (entrance) {
+    const pending = new AbortController();
+    function start() {
+      if (pending.signal.aborted) return;
+      pending.abort();
+      observer.observe(btn);
+      if (!reduced.matches) btn.animate({ opacity: [0, 1] }, { duration: 220, easing: 'ease-out' });
+    }
+    signal.addEventListener('abort', () => pending.abort(), { once: true });
+    window.addEventListener('scroll', start, { signal: pending.signal, passive: true });
+    btn.addEventListener('pointerenter', start, { signal: pending.signal });
+    btn.addEventListener('focus', start, { signal: pending.signal });
+    entrance.finished.then(start, start);
+  } else {
+    observer.observe(btn);
+  }
   phone.addEventListener('change', size, { signal });
   function draw(t: number) {
     anim = 0;
