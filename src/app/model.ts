@@ -9,11 +9,11 @@ const add = (a: Vector, b: Vector) => a.map((x, i) => x + b[i]),
 export type ModelKey = 'glove' | 'bot';
 const settings = { glove: [-0.19, 0.13, -0.3, 4.86], bot: [-0.81, 0.58, 0, 5.45] };
 // Keep sampling deterministic across remounts. Each point stores position, normal, material and grain.
-function build(key: ModelKey) {
+function build(key: ModelKey, samples: number) {
   let seed = 13213;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const pts: number[] = [],
-    step = settings[key][3] / 234;
+    step = settings[key][3] / samples;
   function emit(p: Vector, n: Vector, v: number) {
     pts.push(...p, ...n, v, rand());
   }
@@ -589,7 +589,12 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
   const canvas = btn.querySelector('canvas')!;
   const ctx = canvas.getContext('2d')!;
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
-  const points = build(key);
+  // Include landscape phones without reducing detail in narrow desktop windows.
+  const phone = matchMedia(
+    '(pointer: coarse) and (max-width: 680px), (pointer: coarse) and (max-height: 500px)',
+  );
+  let points: Float32Array;
+  let resolution = 0;
   const controller = new AbortController();
   const { signal } = controller;
   let day = false;
@@ -613,9 +618,14 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
     ctx.putImageData(frame, 0, 0);
   }
   function size() {
-    let unit = 526,
-      aspect = btn.clientWidth / max(1, btn.clientHeight);
+    const aspect = btn.clientWidth / max(1, btn.clientHeight);
     if (!aspect || aspect > 5) return;
+    const unit = phone.matches ? 350 : 526;
+    if (unit !== resolution) {
+      // Scale the number of samples with the canvas to preserve point spacing.
+      points = build(key, Math.round((234 * unit) / 526));
+      resolution = unit;
+    }
     canvas.width = Math.round(unit * max(1, aspect));
     canvas.height = Math.round(unit * max(1, 1 / aspect));
     frame = ctx.createImageData(canvas.width, canvas.height);
@@ -624,6 +634,7 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
   }
   const observer = new ResizeObserver(size);
   observer.observe(btn);
+  phone.addEventListener('change', size, { signal });
   function draw(t: number) {
     anim = 0;
     const dt = min(65, max(1, t - last));

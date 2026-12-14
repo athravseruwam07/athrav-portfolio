@@ -1,3 +1,5 @@
+import { attachInk } from './ink';
+
 export function attachWordmark(root: HTMLElement, signal: AbortSignal) {
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 
@@ -6,8 +8,11 @@ export function attachWordmark(root: HTMLElement, signal: AbortSignal) {
   const letters = [...svg.querySelectorAll('path')].map((el) => {
     const b = el.getBBox(),
       box = svg.viewBox.baseVal;
-    return { el, center: (b.x + b.width * 0.5 - box.x) / box.width, lift: 0, tilt: 0 };
+    return { el, bounds: b, center: (b.x + b.width * 0.5 - box.x) / box.width, lift: 0, tilt: 0 };
   });
+  const ink = new URLSearchParams(location.search).has('classic')
+    ? undefined
+    : attachInk(svg, letters, signal);
   let target: number | null = null,
     ripple: number | null = null,
     raf = 0,
@@ -17,12 +22,14 @@ export function attachWordmark(root: HTMLElement, signal: AbortSignal) {
     const step = 1 - Math.exp(-Math.min(40, t - last) / 54);
     last = t;
     let active = false;
-    if (ripple !== null && t - ripple > 730) ripple = null;
+    const stepTime = ink ? 54 : 31;
+    if (ripple !== null && t - ripple > 330 + letters.length * stepTime) ripple = null;
     letters.forEach(({ el, center }, i) => {
       const l = letters[i],
         d = target === null ? 10 : (center - target) * 12;
       const near = Math.exp(-d * d * 0.81);
-      const phase = ripple === null ? 0 : Math.min(1, Math.max(0, (t - ripple - i * 31) / 330));
+      const phase =
+        ripple === null ? 0 : Math.min(1, Math.max(0, (t - ripple - i * stepTime) / 330));
       const wave = Math.sin(Math.PI * phase) ** 2;
       const lift = Math.max(near * 13, wave * 17),
         tilt = d * near * 3 + wave * (i % 2 ? 1.6 : -1.6);
@@ -32,6 +39,7 @@ export function attachWordmark(root: HTMLElement, signal: AbortSignal) {
       el.style.transform =
         l.lift < 0.02 ? '' : 'translateY(' + -l.lift + 'px) rotate(' + l.tilt + 'deg)';
     });
+    ink?.draw();
     if (active || ripple !== null) wake();
   }
   function wake() {
@@ -58,6 +66,7 @@ export function attachWordmark(root: HTMLElement, signal: AbortSignal) {
     );
   name.onclick = () => {
     if (!reduced.matches) {
+      if (ink) target = null;
       ripple = performance.now();
       wake();
     }
@@ -72,6 +81,7 @@ export function attachWordmark(root: HTMLElement, signal: AbortSignal) {
         l.lift = l.tilt = 0;
         l.el.style.transform = '';
       });
+      ink?.clear();
     }
   }
   motionMode();
@@ -79,120 +89,5 @@ export function attachWordmark(root: HTMLElement, signal: AbortSignal) {
   return () => {
     name.onclick = null;
     cancelAnimationFrame(raf);
-  };
-}
-export function attachPreview(root: HTMLElement, signal: AbortSignal) {
-  const school = root.querySelector<HTMLElement>('.school')!,
-    program = school.querySelector<HTMLElement>('.program')!,
-    preview = school.querySelector<HTMLElement>('.school-card')!;
-  let closer: number | undefined,
-    opener: number | undefined,
-    viaTouch = false,
-    firstTap = false;
-  function show(open: boolean) {
-    clearTimeout(closer);
-    clearTimeout(opener);
-    preview.hidden = !open;
-    program.setAttribute('aria-expanded', String(open));
-  }
-  school.addEventListener(
-    'pointerenter',
-    (e) => {
-      clearTimeout(closer);
-      if (e.pointerType === 'mouse') opener = window.setTimeout(() => show(true), 110);
-    },
-    { signal },
-  );
-  school.addEventListener(
-    'pointerleave',
-    (e) => {
-      clearTimeout(opener);
-      if (e.pointerType === 'mouse' && !preview.contains(document.activeElement))
-        closer = window.setTimeout(() => show(false), 160);
-    },
-    { signal },
-  );
-  program.addEventListener(
-    'pointerdown',
-    (e) => {
-      viaTouch = e.pointerType !== 'mouse';
-      firstTap = viaTouch && preview.hidden;
-    },
-    { signal },
-  );
-  program.addEventListener(
-    'focus',
-    () => {
-      if (program.matches(':focus-visible')) show(true);
-    },
-    { signal },
-  );
-  school.addEventListener(
-    'click',
-    (e) => {
-      if (!(e.target instanceof Element)) return;
-      const link = e.target.closest('a');
-      if (!link || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      if (link === program && e.detail !== 0 && firstTap) {
-        e.preventDefault();
-        firstTap = false;
-        show(true);
-        return;
-      }
-      const touch = viaTouch || matchMedia('(pointer:coarse)').matches;
-      show(false);
-      if (!touch && window.innerWidth >= 800 && window.top === window.self) {
-        const w = Math.min(1000, screen.availWidth - 48),
-          h = Math.min(840, screen.availHeight - 80);
-        try {
-          const tab = window.open(
-            'about:blank',
-            '_blank',
-            'popup,width=' +
-              w +
-              ',height=' +
-              h +
-              ',left=' +
-              Math.max(0, Math.round((screen.availWidth - w) / 2)) +
-              ',top=' +
-              Math.max(0, Math.round((screen.availHeight - h) / 2)),
-          );
-          if (tab) {
-            tab.opener = null;
-            tab.location.replace(link.href);
-            e.preventDefault();
-          }
-        } catch {}
-      }
-    },
-    { signal },
-  );
-  school.addEventListener(
-    'focusout',
-    (e) => {
-      if (!(e.relatedTarget instanceof Node && school.contains(e.relatedTarget))) show(false);
-    },
-    { signal },
-  );
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (e.target instanceof Node && !school.contains(e.target)) show(false);
-    },
-    { signal },
-  );
-  document.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key === 'Escape' && !preview.hidden) {
-        if (preview.contains(document.activeElement)) program.focus({ preventScroll: true });
-        show(false);
-      }
-    },
-    { signal },
-  );
-  return () => {
-    clearTimeout(closer);
-    clearTimeout(opener);
   };
 }

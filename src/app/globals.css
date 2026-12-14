@@ -559,21 +559,25 @@ h1 {
   padding: 0;
 }
 :root {
-  --paper: #202022;
   --edge: #38383c;
-  --shade: #0006;
 }
 :root:has(main.day) {
-  --paper: #fff;
   --edge: #e1e1df;
-  --shade: #1f203219;
 }
 button.signature {
+  position: relative;
   display: block;
   width: 100%;
   box-shadow: none;
   border-radius: 0;
   line-height: 0;
+}
+.signature .ink {
+  position: absolute;
+  inset: -25% -3%;
+  width: 106%;
+  height: 150%;
+  pointer-events: none;
 }
 .signature svg {
   overflow: visible;
@@ -588,108 +592,134 @@ button.signature {
   line-height: 1.5;
   font-size: 1rem;
 }
-/* University preview */
-.school {
+/* Waterloo program link */
+a.program {
   position: relative;
+  display: block;
   width: fit-content;
   max-width: 100%;
   margin-inline: auto;
-  z-index: 3;
-}
-.school a.program {
-  display: block;
   color: var(--copy);
   text-decoration: none;
   text-wrap: balance;
-  line-height: 1.5;
   align-content: center;
 }
-.program span {
+.school-name {
+  display: inline-block;
+  white-space: nowrap;
   color: var(--fg);
-  text-decoration: underline dotted var(--sub);
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
-  transition: color 0.18s;
+  background:
+    linear-gradient(currentColor 0 0) left bottom 1px / 0 1px no-repeat,
+    linear-gradient(to right, var(--sub) 1px, transparent 1px) left bottom 1px / 3px 1px repeat-x;
+  transition:
+    color 0.18s,
+    background-size 0.24s ease-out;
 }
-.program[aria-expanded='true'] span {
+.program:is(:hover, :focus-visible, :has(.campus)) .school-name {
   color: var(--link);
+  background-size:
+    100% 1px,
+    3px 1px;
+}
+.campus {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 100%;
+  width: min(260px, calc(100vw - 28px));
+  transform: translateX(-50%);
+  padding-bottom: 9px;
+}
+.campus[data-side='below'] {
+  bottom: auto;
+  top: 100%;
+  padding: 9px 0 0;
+}
+.campus[data-side='beside'] {
+  left: 100%;
+  top: -2px;
+  bottom: auto;
+  transform: none;
+  padding: 0 0 0 20px;
+  box-sizing: content-box;
+  width: 244px;
+}
+.campus[data-side='beside'] .campus-print {
+  transform-origin: left 14px;
+}
+.campus-print {
+  display: block;
+  position: relative;
+  border-radius: 13px;
+  background: #1b1b1e;
+  color: var(--fg);
+  box-shadow:
+    0 0 0 1px #ffffff26,
+    0 9px 26px #0006;
+  overflow: hidden;
+  transform-origin: bottom;
+  animation: unfold 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.day .campus-print {
+  background: white;
+  box-shadow:
+    0 0 0 1px #0001,
+    0 9px 26px #19234526;
+}
+.campus[data-side='below'] .campus-print {
+  transform-origin: top;
+}
+.campus-art {
+  display: block;
+  position: relative;
+}
+.campus-shield {
+  position: absolute;
+  left: calc(119 / 144 * 100%);
+  top: calc(14 / 64 * 100%);
+  width: calc(11 / 144 * 100%);
+  height: auto;
+}
+.campus canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.campus-caption,
+.campus-caption span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.campus-caption {
+  padding: 9px 12px;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--sub);
+}
+.campus-visit {
+  color: var(--fg);
+  font-weight: 500;
+}
+.campus-print:hover .campus-visit {
+  color: var(--link);
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.91) rotate(-2deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
 }
 .avail {
   color: var(--sub);
   font-size: 0.94em;
   margin-top: 2px;
-}
-.school-card {
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  width: min(338px, 89vw);
-  transform: translateX(-50%);
-  padding-top: 10px;
-}
-.school-card[hidden] {
-  display: none !important;
-}
-.school-card a.uw-page {
-  background: var(--paper);
-  box-shadow:
-    0 0 0 1px var(--edge),
-    0 10px 35px var(--shade);
-  display: block;
-  overflow: hidden;
-  border-radius: 12px;
-  text-decoration: none;
-  animation: athrav-fade 0.15s ease-out;
-}
-.school-card img {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: 0;
-  max-width: 100%;
-  border-radius: 0;
-  aspect-ratio: 740/538;
-}
-.school-card .uw-site {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  line-height: 1.2;
-  color: var(--copy);
-  font-size: 13px;
-  padding: 9px 13px;
-  letter-spacing: 0;
-}
-.school-card .uw-site span {
-  font-size: 16px;
-  color: var(--fg);
-}
-.uw-page:is(:hover, :focus-visible) .uw-site,
-.uw-page:is(:hover, :focus-visible) .uw-site span {
-  color: var(--link);
-}
-@media (min-width: 1010px) {
-  .school-card {
-    width: min(310px, calc(50vw - 287px));
-    top: 50%;
-    left: calc(50% + 272px);
-    padding: 0;
-    transform: translateY(-50%);
-  }
-  .school-card:before {
-    content: '';
-    position: absolute;
-    right: 100%;
-    width: 112px;
-    top: 50%;
-    height: 40px;
-    transform: translateY(-50%);
-  }
-}
-@media (min-width: 681px) and (max-width: 1009px) {
-  .school-card {
-    left: 75%;
-  }
 }
 .theme svg {
   stroke: currentColor;
@@ -802,15 +832,6 @@ a.demo {
   nav {
     gap: clamp(13px, 4.4vw, 26px);
     font-size: clamp(14px, 3.8vw, 15px);
-  }
-  .school-card {
-    bottom: auto;
-    top: 100%;
-    padding: 8px 0 0;
-  }
-  .bio .program span:last-child {
-    display: inline;
-    white-space: nowrap;
   }
   .credits {
     gap: 0 13px;

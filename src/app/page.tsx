@@ -2,8 +2,9 @@
 import Image from 'next/image';
 import Wordmark from './wordmark';
 import { useEffect, useRef, useState } from 'react';
-import { attachWordmark, attachPreview } from './interactions';
+import { attachWordmark } from './interactions';
 import { mountModel } from './model';
+import { Waterloo } from './waterloo';
 import { useSounds } from './sounds';
 
 function GitHubIcon() {
@@ -101,12 +102,10 @@ export default function Portfolio() {
     const element = root.current!;
     const controller = new AbortController();
     const stopName = attachWordmark(element, controller.signal);
-    const stopPreview = attachPreview(element, controller.signal);
     models.current = [mountModel(glove.current!, 'glove'), mountModel(bot.current!, 'bot')];
     return () => {
       controller.abort();
       stopName();
-      stopPreview();
       models.current.forEach((model) => model.dispose());
       models.current = [];
     };
@@ -179,39 +178,7 @@ export default function Portfolio() {
         </h1>
         <p className="tag">building at the intersection of software and robotics.</p>
         <div className="bio">
-          <div id="education" className="school">
-            <a
-              className="program"
-              href="https://uwaterloo.ca/future-students/programs/mechatronics-engineering"
-              target="_blank"
-              rel="noopener"
-              aria-controls="uw-preview"
-              aria-expanded="false"
-            >
-              mechatronics engineering <span>@ university of waterloo</span>
-            </a>
-            <div id="uw-preview" className="school-card" hidden>
-              <a
-                className="uw-page"
-                href="https://uwaterloo.ca/future-students/programs/mechatronics-engineering"
-                target="_blank"
-                rel="noopener"
-                aria-label="Open the University of Waterloo Mechatronics Engineering webpage in a new window"
-              >
-                <Image
-                  unoptimized
-                  loading="eager"
-                  src="/waterloo-mechatronics.jpg"
-                  alt="Preview of the University of Waterloo Mechatronics Engineering degree page"
-                  width="740"
-                  height="538"
-                />
-                <span className="uw-site">
-                  uwaterloo.ca <span aria-hidden="true">↗</span>
-                </span>
-              </a>
-            </div>
-          </div>
+          <Waterloo light={light} />
           <div className="avail">seeking summer 2027 internships</div>
         </div>
 
