@@ -20,9 +20,9 @@ const projects = {
     method: 'hand tracking',
     highlights: 'mediapipe · esp32',
     notes: [
-      ['sensing', 'five flex sensors measure how far each finger bends'],
-      ['calibration', 'the games adapt to how far you can open and close your hand'],
-      ['vision', 'mediapipe tracks gestures via webcam so you can play without the glove'],
+      ['sensing', 'five flex sensors track how your fingers bend'],
+      ['calibration', 'games adapt to your range of motion'],
+      ['vision', 'mediapipe lets you play with just a webcam'],
       ['stack', 'esp32 · mediapipe · typescript · react · websockets'],
     ],
   },
@@ -30,9 +30,9 @@ const projects = {
     method: 'self-supervised learning',
     highlights: 'python · opencv',
     notes: [
-      ['perception', 'opencv tracks an aruco marker to measure speed and turn rate'],
-      ['learning', 'darwin uses ridge regression to predict motion from motor commands'],
-      ['simulation', '5/180 targets reached after motor changes → 180/180 after retraining'],
+      ['perception', 'opencv tracks speed and turn rate via an aruco marker'],
+      ['learning', 'ridge regression maps motor inputs to motion'],
+      ['simulation', '5/180 targets after motor changes → 180/180 after retraining'],
       ['stack', 'python · opencv · numpy · fastapi · arduino'],
     ],
   },
@@ -55,8 +55,11 @@ function ProjectStack({
       type="button"
       className="project-stack"
       aria-expanded={expanded}
-      aria-controls="project-notes"
-      aria-label={`${method} · ${highlights}. How ${name} works`}
+      id={`inspect-${name}`}
+      aria-controls={`notes-${name}`}
+      aria-label={`${method} · ${highlights}. ${
+        expanded ? 'Close' : 'Show'
+      } ${name} exploded view and technical details`}
       onClick={() => onToggle(name)}
     >
       <span>{method}</span>
@@ -78,6 +81,42 @@ function ProjectStack({
   );
 }
 
+function ProjectNotes({
+  name,
+  other,
+  active,
+  onSwitch,
+}: {
+  name: Project;
+  other: Project;
+  active: boolean;
+  onSwitch: (name: Project) => void;
+}) {
+  return (
+    <div
+      id={`notes-${name}`}
+      className="project-notes"
+      data-slot={other}
+      aria-hidden={!active}
+    >
+      <dl aria-label={`How ${name} works`}>
+        {projects[name].notes.map(([label, detail]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{detail}</dd>
+          </div>
+        ))}
+      </dl>
+      <button className="switch-project" onClick={() => onSwitch(other)}>
+        inspect {other}
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M2 8h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export default function Portfolio() {
   const root = useRef<HTMLElement>(null);
   const glove = useRef<HTMLButtonElement>(null);
@@ -85,18 +124,15 @@ export default function Portfolio() {
   const [light, setLight] = useState(false);
   const { enabled, toggle, play } = useSounds();
   const [selected, setSelected] = useState<Project | null>(null);
-  const notes = useRef<HTMLDivElement>(null);
+  const switchTarget = useRef<Project | null>(null);
   function toggleProject(name: Project) {
     play();
     setSelected((current) => (current === name ? null : name));
   }
-  useEffect(() => {
-    if (!selected) return;
-    notes.current?.scrollIntoView({
-      block: 'nearest',
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-  }, [selected]);
+  function switchProject(name: Project) {
+    switchTarget.current = name;
+    toggleProject(name);
+  }
   const models = useRef<ReturnType<typeof mountModel>[]>([]);
   useEffect(() => {
     const element = root.current!;
@@ -113,6 +149,14 @@ export default function Portfolio() {
   useEffect(() => {
     models.current.forEach((model) => model.setLight(light));
   }, [light]);
+  useEffect(() => {
+    if (switchTarget.current) {
+      document.getElementById(`inspect-${switchTarget.current}`)?.focus({ preventScroll: true });
+      switchTarget.current = null;
+    }
+    models.current[0].inspect(selected === 'dextera');
+    models.current[1].inspect(selected === 'darwin');
+  }, [selected]);
   return (
     <main ref={root} className={light ? 'day' : undefined}>
       <header>
@@ -285,14 +329,21 @@ export default function Portfolio() {
         className="projects"
         aria-label="Projects"
         onKeyDown={(event) => {
-          if (event.key === 'Escape') setSelected(null);
+          if (event.key === 'Escape' && selected) {
+            if ((event.target as HTMLElement).closest('.switch-project')) switchTarget.current = selected;
+            setSelected(null);
+          }
         }}
       >
-        <article>
+        <article data-slot="dextera" aria-hidden={selected === 'darwin'}>
           <button
             className="model"
             ref={glove}
-            aria-label="Rotate Dextera, a wired sensor glove"
+            aria-label={
+              selected === 'dextera'
+                ? 'Rotate Dextera, showing the glove, flex sensors, wiring and ESP32 separately'
+                : 'Rotate Dextera, a wired sensor glove'
+            }
             aria-describedby="how"
           >
             <canvas></canvas>
@@ -349,11 +400,15 @@ export default function Portfolio() {
             </a>
           </div>
         </article>
-        <article>
+        <article data-slot="darwin" aria-hidden={selected === 'dextera'}>
           <button
             className="model"
             ref={bot}
-            aria-label="Rotate Darwin, a two-wheeled robot"
+            aria-label={
+              selected === 'darwin'
+                ? 'Rotate Darwin, showing the wheels, chassis, Arduino and tracking marker separately'
+                : 'Rotate Darwin, a two-wheeled robot'
+            }
             aria-describedby="how"
           >
             <canvas></canvas>
@@ -386,24 +441,18 @@ export default function Portfolio() {
             </a>
           </div>
         </article>
-        <div
-          id="project-notes"
-          className="project-notes"
-          ref={notes}
-          data-project={selected}
-          aria-live="polite"
-        >
-          {selected && (
-            <dl key={selected} aria-label={`How ${selected} works`}>
-              {projects[selected].notes.map(([label, detail]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{detail}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
+        <ProjectNotes
+          name="dextera"
+          other="darwin"
+          active={selected === 'dextera'}
+          onSwitch={switchProject}
+        />
+        <ProjectNotes
+          name="darwin"
+          other="dextera"
+          active={selected === 'darwin'}
+          onSwitch={switchProject}
+        />
       </section>
       <div id="how">
         Drag to rotate. Tap for a turn. Use arrow keys to adjust the angle and Home to reset.

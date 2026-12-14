@@ -8,12 +8,20 @@ const add = (a: Vector, b: Vector) => a.map((x, i) => x + b[i]),
   cross = ([a, b, c]: Vector, [x, y, z]: Vector) => [b * z - c * y, c * x - a * z, a * y - b * x];
 export type ModelKey = 'glove' | 'bot';
 const settings = { glove: [-0.19, 0.13, -0.3, 4.86], bot: [-0.81, 0.58, 0, 5.45] };
+type Label = { text: string; point: Vector; x: number; y: number };
 // Keep sampling deterministic across remounts. Each point stores position, normal, material and grain.
 function build(key: ModelKey, samples: number) {
   let seed = 13213;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const pts: number[] = [],
     step = settings[key][3] / samples;
+  // Record contiguous slices so an assembly moves as a unit, without copying its points.
+  const parts: { start: number; offset: Vector }[] = [];
+  const guides: { anchor: Vector; from: Vector; to: Vector }[] = [];
+  const labels: Label[] = [];
+  function part(offset: Vector) {
+    parts.push({ start: pts.length, offset });
+  }
   function emit(p: Vector, n: Vector, v: number) {
     pts.push(...p, ...n, v, rand());
   }
@@ -132,7 +140,15 @@ function build(key: ModelKey, samples: number) {
     wire([...path, ps.at(-1)!], r, v);
   }
   if (key === 'glove') {
+    const fabric = [0, 0, -1.35],
+      harness = [0, 0, 0.05],
+      controller = [0, 0, 1.7];
+    labels.push(
+      { text: 'flex sensors', point: add([-0.4, 1.49, 0.26], harness), x: 0.06, y: 0.19 },
+      { text: 'esp32', point: add([0.014, -0.435, 0.59], controller), x: 0.35, y: 0.82 },
+    );
     // One continuous knitted back, shaped at the knuckles and cuff.
+    part(fabric);
     const bands = [
       [-2.13, 0.7, 0.293, -0.09],
       [-2.06, 0.74, 0.345, -0.085],
@@ -200,6 +216,7 @@ function build(key: ModelKey, samples: number) {
     ];
     const ends: Vector[] = [];
     digits.forEach(([p, a, b, c, r], idx) => {
+      part(fabric);
       let chain = [p, a, b, c],
         rads = [1.16, 1.01, 0.975, 0.949];
       for (let i = 0; i < 4; i++) {
@@ -216,6 +233,8 @@ function build(key: ModelKey, samples: number) {
         foot[2] + (tip[2] - foot[2]) * t + 0.068 * sin(t * Math.PI),
       ];
       ends.push(foot);
+      part(harness);
+      guides.push({ anchor: point(0.75), from: fabric, to: harness });
       for (let j = 0; j < 44; j++) {
         let at = point((j + 0.5) / 44),
           d = sub(point((j + 1) / 44), point(j / 44)),
@@ -235,6 +254,10 @@ function build(key: ModelKey, samples: number) {
         );
     });
     // Controller on a tan backing, shield, pin headers, resistors and USB lead.
+    part(controller);
+    for (const y of [-1.14, -0.19]) {
+      guides.push({ anchor: [0.26, y, 0.38], from: fabric, to: controller });
+    }
     box([0.02, -0.654, 0.407], 0.811, 1.391, 0.081, -4);
     box([0.012, -0.67, 0.478], 0.661, 1.226, 0.073, 0.24);
     box([0.014, -0.435, 0.558], 0.391, 0.387, 0.062, 1.32);
@@ -266,6 +289,7 @@ function build(key: ModelKey, samples: number) {
       0.046,
       1.53,
     );
+    part(harness);
     const pad = [0.48, -0.77, 0.575],
       left = [-0.937, -0.58, 0.535];
     cable(
@@ -362,6 +386,14 @@ function build(key: ModelKey, samples: number) {
   }
   if (key === 'bot') {
     // Low rectangular base. Marker at the axle end, UNO by the cable end.
+    const base = [0, -0.46, 0],
+      marker = [0, 1.24, 0],
+      boards = [0, 0.34, 0];
+    labels.push(
+      { text: 'aruco marker', point: add([-0.64, 0.28, -0.67], marker), x: 0.04, y: 0.14 },
+      { text: 'arduino', point: add([-0.53, 0.05, 1.62], boards), x: 0.04, y: 0.7 },
+    );
+    part(base);
     box([0, -0.283, 0], 2.28, 0.107, 4.12, 0.37);
     box([0, -0.169, 0.073], 2.05, 0.093, 2.15, 0.49);
     for (let k of [-1, 1]) {
@@ -369,6 +401,9 @@ function build(key: ModelKey, samples: number) {
         y = -0.329,
         z = -0.973,
         r = 0.735;
+      const wheel = [k * 0.94, base[1], 0];
+      part(wheel);
+      guides.push({ anchor: [k * 1.06, y, z], from: base, to: wheel });
       tube([x - 0.245, y, z], [x + 0.245, y, z], r, 0.3);
       for (let n = 0; n < 30; n++) {
         let a = (n * tau) / 30;
@@ -400,6 +435,7 @@ function build(key: ModelKey, samples: number) {
         }
         tube([side + s * 0.039, y, z], [side + s * 0.186, y, z], 0.144, -3);
       }
+      part(base);
       box([k * 0.838, -0.541, -0.696], 0.425, 0.412, 1.33, -3);
       box([k * 0.838, -0.54, 0.098], 0.383, 0.348, 0.36, 0.87);
       box([k * 0.805, -0.12, 1.377], 0.19, 0.09, 0.34, -3);
@@ -411,6 +447,11 @@ function build(key: ModelKey, samples: number) {
           0.72,
         );
     }
+    for (const side of [-1, 1]) {
+      guides.push({ anchor: [side * 0.574, 0.23, -1.235], from: base, to: marker });
+      guides.push({ anchor: [side * 0.77, -0.11, 1.64], from: base, to: boards });
+    }
+    part(marker);
     box([0, 0.239, -1.186], 1.925, 0.046, 1.81, 1.58);
     box([0, 0.269, -1.186], 1.601, 0.016, 1.601, 0.04);
     // DICT_4X4_50, ID 7. The printed front points away from the USB cable.
@@ -425,6 +466,7 @@ function build(key: ModelKey, samples: number) {
           );
       }),
     );
+    part(boards);
     box([0, 0.012, 0.197], 1.84, 0.225, 1.222, 1.29);
     for (let m of [-1, 1])
       for (let n = 0; n < 2; n++)
@@ -498,7 +540,7 @@ function build(key: ModelKey, samples: number) {
       );
   }
 
-  return new Float32Array(pts);
+  return { pts: new Float32Array(pts), parts, guides, labels };
 }
 const pigments = [
   [238, 240, 250],
@@ -510,15 +552,22 @@ const pigments = [
   [151, 83, 14],
 ];
 function drawCloud(
-  pts: Float32Array,
+  ctx: CanvasRenderingContext2D,
+  { pts, parts, guides, labels }: ReturnType<typeof build>,
   key: ModelKey,
   frame: ImageData,
   depth: Float32Array,
-  yaw: number,
-  pitch: number,
-  zoom: number,
-  day: boolean,
+  view: {
+    yaw: number;
+    pitch: number;
+    zoom: number;
+    day: boolean;
+    spread: number;
+    labelScale: number;
+    labelOpacity: number;
+  },
 ) {
+  const { yaw, pitch, zoom, day, spread, labelScale, labelOpacity } = view;
   const { width: w, height: h, data } = frame;
   const [a, e, roll, bounds] = settings[key],
     A = cos(a + yaw),
@@ -543,47 +592,104 @@ function drawCloud(
 
   depth.fill(-99);
   data.fill(0);
-  for (let i = 0; i < pts.length; i += 8) {
-    const u = pts[i],
-      v = pts[i + 1],
-      o = pts[i + 2],
-      z = az * u + bz * v + cz * o;
-    const f = focal * (1 + z * 0.028);
-    let x = (w * 0.5 + (ax * u + bx * v + cx * o) * f) | 0,
-      y = (h * 0.5 - (ay * u + by * v + cy * o) * f) | 0;
-    if (x < 1 || x >= w - 2 || y < 1 || y >= h - 2) continue;
-    const idx = y * w + x;
-    if (depth[idx] > z + 0.04) continue;
-    let s = pts[i + 6],
-      k = pts[i + 7],
-      n = pts[i + 3] * lightX + pts[i + 4] * lightY + pts[i + 5] * lightZ;
-    let intensity = 0.39 + 0.51 * max(0, n) + 0.058 * z + 0.34 * (k - 0.5);
-    let col = s < 0 ? pigments[-s] : pigments[0],
-      lit = min(1.19, max(0.075, s < 0 ? 0.47 + intensity * 0.72 : 0.069 + intensity * s));
-    let r = col[0] * lit,
-      g = col[1] * lit,
-      b = col[2] * lit;
+  for (let p = 0; p < parts.length; p++) {
+    const { start, offset } = parts[p];
+    const end = parts[p + 1]?.start ?? pts.length;
+    const dx = spread * offset[0],
+      dy = spread * offset[1],
+      dz = spread * offset[2];
+    for (let i = start; i < end; i += 8) {
+      const u = pts[i] + dx,
+        v = pts[i + 1] + dy,
+        o = pts[i + 2] + dz,
+        z = az * u + bz * v + cz * o;
+      const f = focal * (1 + z * 0.028);
+      let x = (w * 0.5 + (ax * u + bx * v + cx * o) * f) | 0,
+        y = (h * 0.5 - (ay * u + by * v + cy * o) * f) | 0;
+      if (x < 1 || x >= w - 2 || y < 1 || y >= h - 2) continue;
+      const idx = y * w + x;
+      if (depth[idx] > z + 0.04) continue;
+      let s = pts[i + 6],
+        k = pts[i + 7],
+        n = pts[i + 3] * lightX + pts[i + 4] * lightY + pts[i + 5] * lightZ;
+      let intensity = 0.39 + 0.51 * max(0, n) + 0.058 * z + 0.34 * (k - 0.5);
+      let col = s < 0 ? pigments[-s] : pigments[0],
+        lit = min(1.19, max(0.075, s < 0 ? 0.47 + intensity * 0.72 : 0.069 + intensity * s));
+      let r = col[0] * lit,
+        g = col[1] * lit,
+        b = col[2] * lit;
 
-    let alpha = 0.66 + k * 0.34;
-    if (s < 0) alpha = 1;
-    if (day && s > 0) {
-      r *= 0.73;
-      g *= 0.74;
-      b *= 0.79;
-    }
-    const reach = 2;
-    for (let j = 0; j < reach; j++)
-      for (let l = 0; l < reach; l++) {
-        const id = idx + j * w + l;
-        if (depth[id] > z) continue;
-        depth[id] = z;
-        const offset = id * 4;
-        data[offset] = r;
-        data[offset + 1] = g;
-        data[offset + 2] = b;
-        data[offset + 3] = 255 * alpha * (j + l === 2 ? 0.8 : 1);
+      let alpha = 0.66 + k * 0.34;
+      if (s < 0) alpha = 1;
+      if (day && s > 0) {
+        r *= 0.73;
+        g *= 0.74;
+        b *= 0.79;
       }
+      const reach = 2;
+      for (let j = 0; j < reach; j++)
+        for (let l = 0; l < reach; l++) {
+          const id = idx + j * w + l;
+          if (depth[id] > z) continue;
+          depth[id] = z;
+          const offset = id * 4;
+          data[offset] = r;
+          data[offset + 1] = g;
+          data[offset + 2] = b;
+          data[offset + 3] = 255 * alpha * (j + l === 2 ? 0.8 : 1);
+        }
+    }
   }
+  ctx.putImageData(frame, 0, 0);
+  if (!spread) return;
+  // Project the guide lines with the same camera, behind the rotating components.
+  const project = ([u, v, o]: Vector) => {
+    const f = focal * (1 + (az * u + bz * v + cz * o) * 0.028);
+    return [
+      w * 0.5 + (ax * u + bx * v + cx * o) * f,
+      h * 0.5 - (ay * u + by * v + cy * o) * f,
+    ] as const;
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.globalAlpha = 0.78 * spread;
+  ctx.strokeStyle = day ? '#3554bf' : '#94abff';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 6]);
+  ctx.beginPath();
+  for (const { anchor, from, to } of guides) {
+    ctx.moveTo(...project(add(anchor, mul(from, spread))));
+    ctx.lineTo(...project(add(anchor, mul(to, spread))));
+  }
+  ctx.stroke();
+  ctx.restore();
+  if (labelOpacity <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = labelOpacity;
+  ctx.font = `${Math.round(11.5 * labelScale)}px "SFMono-Regular", Consolas, monospace`;
+  ctx.textBaseline = 'middle';
+  for (const { text, point, x, y } of labels) {
+    const [px, py] = project(point);
+    const side = px > x * w ? 1 : -1;
+    const edge = x * w + (side === 1 ? ctx.measureText(text).width : 0) + side * 12;
+    ctx.beginPath();
+    ctx.moveTo(edge, y * h);
+    ctx.lineTo((px + edge) / 2, y * h);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = day ? '#596385' : '#95a1c5';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px, py, 6, 0, tau);
+    ctx.fillStyle = '#3851dc';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = day ? '#424247' : '#c8c8cb';
+    ctx.fillText(text, x * w, y * h);
+  }
+  ctx.restore();
 }
 export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
   const canvas = btn.querySelector('canvas')!;
@@ -593,11 +699,14 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
   const phone = matchMedia(
     '(pointer: coarse) and (max-width: 680px), (pointer: coarse) and (max-height: 500px)',
   );
-  let points: Float32Array;
+  let points: ReturnType<typeof build>;
   let resolution = 0;
   const controller = new AbortController();
   const { signal } = controller;
   let day = false;
+  let inspecting = false,
+    progress = 0;
+  let labelScale = 0;
   let hold: { x: number; y: number; a: number; b: number } | null = null;
   let turn: { at: number; yaw: number } | null = null;
   let resetTimer: number | null = null,
@@ -614,8 +723,20 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
     ignore = false;
   function paint() {
     if (!frame) return;
-    drawCloud(points, key, frame, depth, yaw, pitch, zoom, day);
-    ctx.putImageData(frame, 0, 0);
+    const spread = progress * progress * (3 - 2 * progress);
+    const glove = key === 'glove';
+    // Ease the annotations out while rotating, then back in near the home angle.
+    const deviation = abs(yaw - Math.round(yaw / tau) * tau) + abs(pitch);
+    const opacity = labelScale ? max(0, (progress - 0.75) * 4 - deviation * 5) : 0;
+    drawCloud(ctx, points, key, frame, depth, {
+      yaw: yaw + spread * (glove ? -0.87 : 0.34),
+      pitch,
+      zoom: zoom * (1 - spread * (glove ? 0.16 : 0.18)),
+      day,
+      spread,
+      labelScale,
+      labelOpacity: opacity,
+    });
   }
   function size() {
     const aspect = btn.clientWidth / max(1, btn.clientHeight);
@@ -628,6 +749,7 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
     }
     canvas.width = Math.round(unit * max(1, aspect));
     canvas.height = Math.round(unit * max(1, 1 / aspect));
+    labelScale = unit === 526 && btn.clientWidth >= 290 ? canvas.width / btn.clientWidth : 0;
     frame = ctx.createImageData(canvas.width, canvas.height);
     depth = new Float32Array(canvas.width * canvas.height);
     paint();
@@ -639,6 +761,9 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
     anim = 0;
     const dt = min(65, max(1, t - last));
     last = t;
+    const target = inspecting ? 1 : 0;
+    const delta = reduced.matches ? 1 : dt / 530;
+    progress += max(-delta, min(delta, target - progress));
     let amt = reduced.matches ? 1 : 1 - Math.exp(-dt / (hold ? 47 : 116));
     if (turn) {
       let f = min(1, max(0, (t - turn.at) / 1250));
@@ -651,7 +776,8 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
     pitch += (ty - pitch) * amt;
     zoom += (tz - zoom) * amt;
     paint();
-    if (turn || abs(tx - yaw) + abs(ty - pitch) + abs(tz - zoom) > 0.001) go();
+    if (turn || progress !== target || abs(tx - yaw) + abs(ty - pitch) + abs(tz - zoom) > 0.001)
+      go();
   }
   function go() {
     if (!anim) anim = requestAnimationFrame(draw);
@@ -670,7 +796,8 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
   card.addEventListener(
     'pointermove',
     (e) => {
-      if (hold || turn || resetTimer || e.pointerType !== 'mouse' || reduced.matches) return;
+      if (hold || turn || resetTimer || inspecting || e.pointerType !== 'mouse' || reduced.matches)
+        return;
       const rect = card.getBoundingClientRect();
       tx = (e.clientX - rect.left) / rect.width - 0.5;
       ty = ((e.clientY - rect.top) / rect.height - 0.5) * 0.38;
@@ -751,6 +878,12 @@ export function mountModel(btn: HTMLButtonElement, key: ModelKey) {
   );
 
   return {
+    inspect(open: boolean) {
+      if (open === inspecting) return;
+      inspecting = open;
+      if (!hold && !turn) restore();
+      go();
+    },
     setLight(light: boolean) {
       day = light;
       paint();
