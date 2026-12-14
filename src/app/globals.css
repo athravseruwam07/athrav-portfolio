@@ -86,6 +86,7 @@ header {
   text-align: center;
   position: static;
 }
+.sound,
 .theme {
   position: absolute;
   top: 16px;
@@ -98,6 +99,12 @@ header {
   transition:
     color 0.2s,
     transform 0.3s;
+}
+.sound {
+  margin-right: 44px;
+}
+.sound:is(:hover, :focus-visible, [aria-pressed='true']) {
+  color: var(--link);
 }
 .theme:hover {
   transform: rotate(22deg);
@@ -145,7 +152,7 @@ nav a {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4%;
+  column-gap: 4%;
   margin: 17px auto 0;
   text-align: center;
 }
@@ -206,21 +213,111 @@ h3 a {
 h3 a:hover {
   text-decoration: underline;
 }
-.projects p {
+.projects article > p {
   color: var(--copy);
   line-height: 1.38;
-  max-width: 30ch;
+  max-width: 34ch;
   margin-top: 4px;
   text-wrap: balance;
 }
+.project-stack {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin-top: auto;
+  gap: 5px;
+  color: var(--sub);
+  padding: 9px 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  transition: color 0.18s;
+}
+.stack-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.stack-tools::before {
+  content: '·';
+}
+.project-stack svg {
+  flex: none;
+  color: var(--link);
+}
+.project-stack:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--link);
+}
+.project-stack path:last-child {
+  transition: transform 0.2s;
+  transform-origin: center;
+}
+.project-stack[aria-expanded='true'] path:last-child {
+  transform: rotate(90deg);
+}
+.project-notes {
+  grid-column: 1 / -1;
+  text-align: left;
+  scroll-margin-bottom: 40px;
+}
+.project-notes[data-project] {
+  position: relative;
+  margin-top: 20px;
+  border-top: 1px solid var(--edge);
+}
+.project-notes[data-project]::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 24%;
+  width: 44px;
+  height: 2px;
+  background: var(--link);
+  transform: translateX(-50%);
+  transition: left 0.25s ease;
+}
+.project-notes[data-project='darwin']::before {
+  left: 76%;
+}
+.project-notes dl {
+  margin: 0;
+  padding: 22px 1% 0;
+  display: grid;
+  gap: 10px;
+  font-size: 0.9375rem;
+  animation: athrav-fade 0.22s ease both;
+}
+.project-notes dl > div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: baseline;
+}
+.project-notes dt {
+  color: var(--sub);
+  font-size: 0.875rem;
+}
+.project-notes dd {
+  margin: 0;
+  color: var(--fg);
+  text-wrap: pretty;
+}
+@media (max-width: 680px) {
+  .project-notes dl {
+    font-size: 0.875rem;
+    gap: 12px;
+  }
+  .project-notes dl > div {
+    grid-template-columns: 5.5rem 1fr;
+  }
+  .project-notes dt {
+    font-size: 0.8125rem;
+  }
+}
 .credits {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: auto auto auto;
   align-items: center;
   justify-content: center;
   gap: 2px 17px;
-  margin-top: auto;
-  padding-top: 11px;
   line-height: 1.45;
   font-size: 0.875rem;
   color: var(--sub);
@@ -347,6 +444,7 @@ main.day .brand:not(.quotograph) {
     width: 91%;
     padding-top: 62px;
   }
+  .sound,
   .theme {
     top: 7px;
     right: -6px;
@@ -362,7 +460,7 @@ main.day .brand:not(.quotograph) {
     padding: 10px 0;
   }
   .projects {
-    gap: 3%;
+    column-gap: 3%;
     margin-top: 14px;
   }
   .projects .model {
@@ -372,14 +470,23 @@ main.day .brand:not(.quotograph) {
   .projects h3 {
     font-size: 1.2rem;
   }
-  .projects p {
+  .projects article > p {
     max-width: 18ch;
   }
+  .project-stack {
+    flex-direction: column;
+    gap: 0;
+    font-size: 0.8125rem;
+  }
+  .stack-tools::before {
+    display: none;
+  }
   .credits {
+    grid-template-columns: auto auto;
     line-height: 1.45;
   }
-  .credits span {
-    width: 100%;
+  .credits > span {
+    grid-column: 1 / -1;
   }
   .credits a {
     padding-block: 6px;
@@ -420,6 +527,9 @@ main.day .brand:not(.quotograph) {
   }
 }
 @media (max-width: 374px) {
+  .project-stack {
+    font-size: 0.75rem;
+  }
   .experience article {
     grid-template-columns: 39px minmax(0, 1fr);
     column-gap: 10px;
@@ -637,10 +747,6 @@ nav {
   transform: translateY(-2px);
 }
 
-.credits > span {
-  grid-column: 1/-1;
-}
-
 a.gh,
 a.demo {
   display: inline-flex;
@@ -720,6 +826,7 @@ a.demo {
   }
 }
 @media (pointer: coarse) {
+  .project-stack,
   .program,
   nav a,
   .credits a {
@@ -730,6 +837,9 @@ a.demo {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .project-notes::before {
+    transition: none;
+  }
   * {
     transition: none !important;
     animation: none !important;

@@ -4,6 +4,7 @@ import Wordmark from './wordmark';
 import { useEffect, useRef, useState } from 'react';
 import { attachWordmark, attachPreview } from './interactions';
 import { mountModel } from './model';
+import { useSounds } from './sounds';
 
 function GitHubIcon() {
   return (
@@ -12,11 +13,89 @@ function GitHubIcon() {
     </svg>
   );
 }
+
+const projects = {
+  dextera: {
+    method: 'hand tracking',
+    highlights: 'mediapipe · esp32',
+    notes: [
+      ['sensing', 'five flex sensors measure how far each finger bends'],
+      ['calibration', 'the games adapt to how far you can open and close your hand'],
+      ['vision', 'mediapipe tracks gestures via webcam so you can play without the glove'],
+      ['stack', 'esp32 · mediapipe · typescript · react · websockets'],
+    ],
+  },
+  darwin: {
+    method: 'self-supervised learning',
+    highlights: 'python · opencv',
+    notes: [
+      ['perception', 'opencv tracks an aruco marker to measure speed and turn rate'],
+      ['learning', 'darwin uses ridge regression to predict motion from motor commands'],
+      ['simulation', '5/180 targets reached after motor changes → 180/180 after retraining'],
+      ['stack', 'python · opencv · numpy · fastapi · arduino'],
+    ],
+  },
+};
+
+type Project = keyof typeof projects;
+
+function ProjectStack({
+  name,
+  expanded,
+  onToggle,
+}: {
+  name: Project;
+  expanded: boolean;
+  onToggle: (name: Project) => void;
+}) {
+  const { method, highlights } = projects[name];
+  return (
+    <button
+      type="button"
+      className="project-stack"
+      aria-expanded={expanded}
+      aria-controls="project-notes"
+      aria-label={`${method} · ${highlights}. How ${name} works`}
+      onClick={() => onToggle(name)}
+    >
+      <span>{method}</span>
+      <span className="stack-tools">
+        {highlights}
+        <svg
+          viewBox="0 0 16 16"
+          width="14"
+          height="14"
+          aria-hidden="true"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        >
+          <path d="M2.5 8h11" />
+          <path d="M8 2.5v11" />
+        </svg>
+      </span>
+    </button>
+  );
+}
+
 export default function Portfolio() {
   const root = useRef<HTMLElement>(null);
   const glove = useRef<HTMLButtonElement>(null);
   const bot = useRef<HTMLButtonElement>(null);
   const [light, setLight] = useState(false);
+  const { enabled, toggle, play } = useSounds();
+  const [selected, setSelected] = useState<Project | null>(null);
+  const notes = useRef<HTMLDivElement>(null);
+  function toggleProject(name: Project) {
+    play();
+    setSelected((current) => (current === name ? null : name));
+  }
+  useEffect(() => {
+    if (!selected) return;
+    notes.current?.scrollIntoView({
+      block: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }, [selected]);
   const models = useRef<ReturnType<typeof mountModel>[]>([]);
   useEffect(() => {
     const element = root.current!;
@@ -39,8 +118,37 @@ export default function Portfolio() {
     <main ref={root} className={light ? 'day' : undefined}>
       <header>
         <button
+          className="sound"
+          onClick={toggle}
+          aria-label="Sound effects"
+          aria-pressed={enabled}
+          title={enabled ? 'Mute sound effects' : 'Enable sound effects'}
+        >
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.7"
+            aria-hidden="true"
+          >
+            <path d="M11 4 5.5 9H2v6h3.5l5.5 5z" />
+            {enabled ? (
+              <path d="M15 8a6 6 0 0 1 0 8M18.5 4.5a10.5 10.5 0 0 1 0 15" />
+            ) : (
+              <path d="m16 9.5 5 5m0-5-5 5" />
+            )}
+          </svg>
+        </button>
+        <button
           className="theme"
-          onClick={() => setLight(!light)}
+          onClick={() => {
+            play();
+            setLight(!light);
+          }}
           aria-label={light ? 'Switch to dark mode' : 'Switch to light mode'}
         >
           <svg
@@ -179,7 +287,7 @@ export default function Portfolio() {
               </a>
             </span>
           </h3>
-          <p>building tools to help operators track solar plant performance</p>
+          <p>data infrastructure and analytics for solar power plants</p>
           <time>sept 2026 – present</time>
         </article>
         <article>
@@ -189,7 +297,7 @@ export default function Portfolio() {
           <h3>
             software engineer intern <span className="employer">@ quotograph</span>
           </h3>
-          <p>built approval and billing workflows for an ai‑powered construction platform</p>
+          <p>ai-powered software for the construction industry</p>
           <time>jan – apr 2026</time>
         </article>
         <article>
@@ -199,14 +307,20 @@ export default function Portfolio() {
           <h3>
             firmware developer <span className="employer">@ uw formula electric</span>
           </h3>
-          <p>wrote and tested firmware for our electric race car</p>
+          <p>embedded software and hardware validation for electric race cars</p>
           <time>sept 2025 – jan 2026</time>
         </article>
       </section>
       <h2 id="projects" className="section-title">
         projects
       </h2>
-      <section className="projects" aria-label="Projects">
+      <section
+        className="projects"
+        aria-label="Projects"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setSelected(null);
+        }}
+      >
         <article>
           <button
             className="model"
@@ -244,8 +358,9 @@ export default function Portfolio() {
             >
               glove
             </a>{' '}
-            that turns hand rehab into games.
+            that turns finger movements into rehab games.
           </p>
+          <ProjectStack name="dextera" expanded={selected === 'dextera'} onToggle={toggleProject} />
           <div className="credits">
             <span>2nd at conhacks</span>
             <a
@@ -281,7 +396,8 @@ export default function Portfolio() {
               darwin
             </a>
           </h3>
-          <p>a robot that relearns how to drive when you reverse its wheels.</p>
+          <p>a robot that relearns to drive using camera feedback.</p>
+          <ProjectStack name="darwin" expanded={selected === 'darwin'} onToggle={toggleProject} />
           <div className="credits">
             <span>hack the north</span>
             <a
@@ -303,6 +419,24 @@ export default function Portfolio() {
             </a>
           </div>
         </article>
+        <div
+          id="project-notes"
+          className="project-notes"
+          ref={notes}
+          data-project={selected}
+          aria-live="polite"
+        >
+          {selected && (
+            <dl key={selected} aria-label={`How ${selected} works`}>
+              {projects[selected].notes.map(([label, detail]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{detail}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
       </section>
       <div id="how">
         Drag to rotate. Tap for a turn. Use arrow keys to adjust the angle and Home to reset.

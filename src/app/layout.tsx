@@ -5,9 +5,6 @@ const title = 'Athrav Seruwam — Mechatronics Engineering @ University of Water
 const description =
   'Building at the intersection of software and robotics. Experience and projects by Athrav Seruwam.';
 
-const favicon = '/logos/as.png?v=20260513';
-const faviconIco = '/favicon.ico?v=20260513';
-
 export const metadata: Metadata = {
   title,
   description,
@@ -20,11 +17,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: favicon, type: 'image/png', sizes: '1254x1254' },
-      { url: faviconIco, type: 'image/x-icon', sizes: '16x16 32x32 48x48 64x64' },
+      { url: '/favicon.ico?v=as1', type: 'image/x-icon', sizes: '16x16 32x32 48x48 64x64' },
+      { url: '/favicon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/favicon.svg?v=as1', type: 'image/svg+xml', sizes: 'any' },
     ],
-    shortcut: [{ url: faviconIco, type: 'image/x-icon', sizes: '16x16 32x32 48x48 64x64' }],
-    apple: [{ url: favicon, type: 'image/png', sizes: '1254x1254' }],
+    apple: [{ url: '/apple-touch-icon.png', type: 'image/png', sizes: '180x180' }],
   },
 };
 
